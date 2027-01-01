@@ -48,6 +48,10 @@
           system = "aarch64-darwin";
           username = "sonbae";
         };
+        "sonbae@exodus" = mkHome {
+          system = "x86_64-linux";
+          username = "sonbae";
+        };
       };
 
       # The home-manager CLI, pinned to the version in flake.lock:
