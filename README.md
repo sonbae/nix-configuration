@@ -5,6 +5,7 @@ Nix config for installing the same apps and settings on all my devices. It uses 
 | Tool | Config file | Defined in |
 | --- | --- | --- |
 | [`cloudflared`](https://github.com/cloudflare/cloudflared) | `~/.cloudflared/config.yml` | `home/cloudflared.nix` |
+| [OpenSSH](https://www.openssh.com/) 10.7 client and `sshd` | none (see [notes](#openssh-notes)) | `home/openssh.nix` |
 | `tmux` | `~/.config/tmux/tmux.conf` | `home/tmux.nix` |
 | `vim` | built into the `vim` wrapper (no `~/.vimrc`) | `home/vim.nix` |
 
@@ -19,6 +20,7 @@ flake.nix           inputs (nixpkgs, home-manager) and one entry per device
 flake.lock          pinned versions; commit it so every device matches
 home/default.nix    shared config, imports the files below
 home/cloudflared.nix
+home/openssh.nix
 home/tmux.nix
 home/vim.nix
 ```
@@ -71,6 +73,7 @@ Open a new terminal afterwards so `nix` is on your `PATH`.
 
    ```sh
    cloudflared --version
+   ssh -V
    tmux -V
    vim --version | head -1
    ```
@@ -125,6 +128,22 @@ The repo only manages `~/.cloudflared/config.yml`. Credentials never go in the r
 Both stay as regular files on each device. To run a named tunnel, fill in the commented `tunnel`, `credentials-file` and `ingress` lines in `home/cloudflared.nix`.
 
 The config sets `no-autoupdate: true` because Nix manages the binary, so cloudflared shouldn't replace itself.
+
+## OpenSSH notes
+
+nixpkgs doesn't have 10.7 yet, so `home/openssh.nix` builds it from the upstream source. The first switch on each device compiles it. The binaries report `10.7p2`, which is upstream's label for the portable 10.7 release. `nix flake update` won't move you past this version: once nixpkgs has 10.7 or newer, replace the override with `pkgs.openssh`.
+
+The client takes over from the system `ssh` in new shells. It still reads `/etc/ssh/ssh_config` and `~/.ssh`.
+
+`sshd` is installed but not running. home-manager can't manage system services, so the device keeps using whatever SSH server it had. Running this `sshd` as the system server needs root setup that this repo doesn't do. On Ubuntu, at least:
+
+- `/var/empty` must exist, owned by root.
+- Nix's PAM doesn't understand the `@include` lines in Ubuntu's `/etc/pam.d/sshd`, so it refuses every login. Write a separate PAM file without them and select it with `PAMServiceName`.
+- Nix's PAM looks for its password helper at `/run/wrappers/bin/unix_chkpwd`. Symlink it to `/usr/sbin/unix_chkpwd`. `/run` is cleared on reboot.
+- Nix's PAM has no `pam_systemd`, so logins don't register with systemd and `XDG_RUNTIME_DIR` is unset.
+- The `sftp` subsystem in `/etc/ssh/sshd_config` still points at Ubuntu's `sftp-server`.
+
+Keep a second way into the machine while testing a switch.
 
 ## tmux notes
 

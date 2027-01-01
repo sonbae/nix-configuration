@@ -4,6 +4,7 @@
 {
   imports = [
     ./cloudflared.nix
+    ./openssh.nix
     ./tmux.nix
     ./vim.nix
   ];
